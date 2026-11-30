@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "733893090754",
+    "project_id": "bt01-ea81e",
+    "storage_bucket": "bt01-ea81e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:733893090754:android:22c9cff7dc8dd57ed14a5b",
+        "android_client_info": {
+          "package_name": "com.example.bt01"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCtm3RyF_MZ8fVw4XK4ReF3Yg3eTJVsERA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
