@@ -1,6 +1,7 @@
 package com.example.uthtodo.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,9 +25,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.example.uthtodo.model.AppFontSize
 import com.example.uthtodo.model.TodoAppState
 import com.example.uthtodo.model.TodoTask
+import com.example.uthtodo.model.scaledSp
 
 @Composable
 fun HomeScreen(
@@ -39,12 +41,13 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val primary = appState.selectedPalette.primary
-    val softBg = appState.selectedPalette.softBg
+    val softBg = if (appState.isDarkMode) primary.copy(alpha = 0.2f) else appState.selectedPalette.softBg
     val bgColor = appState.screenBackgroundColor
     val cardColor = appState.surfaceCardColor
     val textColor = appState.primaryTextColor
     val mutedColor = appState.secondaryTextColor
     val fontSize = appState.fontSize
+    val borderColor = if (appState.isDarkMode) Color(0xFF334155) else Color(0xFFE5E7EB)
 
     LaunchedEffect(appState.errorMessage) {
         val err = appState.errorMessage
@@ -66,7 +69,7 @@ fun HomeScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF8FAFC))
+            .background(bgColor)
             .padding(horizontal = 20.dp),
         contentPadding = PaddingValues(top = 18.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -97,20 +100,20 @@ fun HomeScreen(
                             text = appState.userName.take(2).uppercase(),
                             fontWeight = FontWeight.Bold,
                             color = primary,
-                            fontSize = 14.sp
+                            fontSize = scaledSp(14f, fontSize)
                         )
                     }
                     Column {
                         Text(
                             text = "Thứ Hai, 7 tháng 12",
-                            fontSize = 12.sp,
-                            color = Color(0xFF6B7280)
+                            fontSize = scaledSp(12f, fontSize),
+                            color = mutedColor
                         )
                         Text(
                             text = "Chào ${appState.userName}!",
-                            fontSize = 20.sp,
+                            fontSize = scaledSp(20f, fontSize),
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF111827)
+                            color = textColor
                         )
                     }
                 }
@@ -121,12 +124,12 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .background(Color.White)
+                            .background(cardColor)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.NotificationsNone,
                             contentDescription = "Thông báo",
-                            tint = Color(0xFF111827)
+                            tint = textColor
                         )
                     }
                     if (hasNotifications) {
@@ -164,12 +167,12 @@ fun HomeScreen(
                         Text(
                             text = "Tiến độ hôm nay",
                             color = Color.White.copy(alpha = 0.9f),
-                            fontSize = 13.sp
+                            fontSize = scaledSp(13f, fontSize)
                         )
                         Text(
                             text = "$completedCount/$totalCount việc",
                             color = Color.White,
-                            fontSize = 24.sp,
+                            fontSize = scaledSp(24f, fontSize),
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -181,7 +184,7 @@ fun HomeScreen(
                                 "Đã hơn nửa chặng, cố lên!"
                             },
                             color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 12.sp
+                            fontSize = scaledSp(12f, fontSize)
                         )
                     }
 
@@ -200,7 +203,7 @@ fun HomeScreen(
                             text = percentText,
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
+                            fontSize = scaledSp(13f, fontSize)
                         )
                     }
                 }
@@ -216,8 +219,13 @@ fun HomeScreen(
                 CategorySummaryCard(
                     title = "Học tập",
                     subtitle = "$studyPending việc còn lại",
-                    badgeBg = Color(0xFFEFF6FF),
+                    badgeBg = if (appState.isDarkMode) Color(0xFF2563EB).copy(alpha = 0.2f) else Color(0xFFEFF6FF),
                     iconTint = Color(0xFF2563EB),
+                    cardColor = cardColor,
+                    borderColor = borderColor,
+                    textColor = textColor,
+                    mutedColor = mutedColor,
+                    fontSize = fontSize,
                     isStudy = true,
                     modifier = Modifier.weight(1f),
                     onClick = onSeeAllTasks
@@ -225,8 +233,13 @@ fun HomeScreen(
                 CategorySummaryCard(
                     title = "Cuộc sống",
                     subtitle = "$lifePending việc còn lại",
-                    badgeBg = Color(0xFFECFDF5),
+                    badgeBg = if (appState.isDarkMode) Color(0xFF059669).copy(alpha = 0.2f) else Color(0xFFECFDF5),
                     iconTint = Color(0xFF059669),
+                    cardColor = cardColor,
+                    borderColor = borderColor,
+                    textColor = textColor,
+                    mutedColor = mutedColor,
+                    fontSize = fontSize,
                     isStudy = false,
                     modifier = Modifier.weight(1f),
                     onClick = onSeeAllTasks
@@ -243,16 +256,16 @@ fun HomeScreen(
             ) {
                 Text(
                     text = "Việc hôm nay",
-                    fontSize = 18.sp,
+                    fontSize = scaledSp(18f, fontSize),
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF111827)
+                    color = textColor
                 )
                 TextButton(onClick = onSeeAllTasks) {
                     Text(
                         text = "Xem tất cả",
                         color = primary,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
+                        fontSize = scaledSp(13f, fontSize)
                     )
                 }
             }
@@ -263,14 +276,15 @@ fun HomeScreen(
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = cardColor),
+                    border = BorderStroke(1.dp, borderColor),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = "Hôm nay chưa có công việc nào. Nhấn + để thêm mới!",
                         modifier = Modifier.padding(18.dp),
-                        color = Color(0xFF6B7280),
-                        fontSize = 14.sp
+                        color = mutedColor,
+                        fontSize = scaledSp(14f, fontSize)
                     )
                 }
             }
@@ -282,6 +296,12 @@ fun HomeScreen(
                 TaskRowItem(
                     task = task,
                     primaryColor = primary,
+                    cardColor = cardColor,
+                    borderColor = borderColor,
+                    textColor = textColor,
+                    mutedColor = mutedColor,
+                    fontSize = fontSize,
+                    isDarkMode = appState.isDarkMode,
                     onToggle = { appState.toggleTaskCompleted(task) }
                 )
             }
@@ -295,13 +315,19 @@ private fun CategorySummaryCard(
     subtitle: String,
     badgeBg: Color,
     iconTint: Color,
+    cardColor: Color,
+    borderColor: Color,
+    textColor: Color,
+    mutedColor: Color,
+    fontSize: AppFontSize,
     isStudy: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, borderColor),
         modifier = modifier.clickable(onClick = onClick)
     ) {
         Column(
@@ -325,13 +351,13 @@ private fun CategorySummaryCard(
             Text(
                 text = title,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                color = Color(0xFF111827)
+                fontSize = scaledSp(15f, fontSize),
+                color = textColor
             )
             Text(
                 text = subtitle,
-                fontSize = 12.sp,
-                color = Color(0xFF6B7280)
+                fontSize = scaledSp(12f, fontSize),
+                color = mutedColor
             )
         }
     }
@@ -341,11 +367,21 @@ private fun CategorySummaryCard(
 private fun TaskRowItem(
     task: TodoTask,
     primaryColor: Color,
+    cardColor: Color,
+    borderColor: Color,
+    textColor: Color,
+    mutedColor: Color,
+    fontSize: AppFontSize,
+    isDarkMode: Boolean,
     onToggle: () -> Unit
 ) {
+    val uncheckedCircleBg = if (isDarkMode) Color(0xFF334155) else Color(0xFFF3F4F6)
+    val completedTitleColor = if (isDarkMode) Color(0xFF64748B) else Color(0xFF9CA3AF)
+
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggle)
@@ -361,7 +397,7 @@ private fun TaskRowItem(
                 modifier = Modifier
                     .size(24.dp)
                     .clip(CircleShape)
-                    .background(if (task.isCompleted) primaryColor else Color(0xFFF3F4F6))
+                    .background(if (task.isCompleted) primaryColor else uncheckedCircleBg)
                     .clickable(onClick = onToggle),
                 contentAlignment = Alignment.Center
             ) {
@@ -381,22 +417,22 @@ private fun TaskRowItem(
             ) {
                 Text(
                     text = task.title,
-                    fontSize = 15.sp,
+                    fontSize = scaledSp(15f, fontSize),
                     fontWeight = FontWeight.SemiBold,
-                    color = if (task.isCompleted) Color(0xFF9CA3AF) else Color(0xFF111827),
+                    color = if (task.isCompleted) completedTitleColor else textColor,
                     textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = task.category,
-                        fontSize = 12.sp,
+                        fontSize = scaledSp(12f, fontSize),
                         color = primaryColor,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = task.timeLabel,
-                        fontSize = 12.sp,
-                        color = Color(0xFF6B7280)
+                        fontSize = scaledSp(12f, fontSize),
+                        color = mutedColor
                     )
                 }
             }
@@ -404,7 +440,7 @@ private fun TaskRowItem(
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = Color(0xFF9CA3AF)
+                tint = mutedColor
             )
         }
     }

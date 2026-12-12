@@ -392,68 +392,302 @@ private fun AddTaskDialog(
 @Composable
 private fun TaskListTab(
     appState: TodoAppState,
-    onAddClick: () -> Unit
+    onAddClick: () -> Unit,
+    onTaskClick: (com.example.uthtodo.model.TodoTask) -> Unit = {}
 ) {
+    val primary = appState.selectedPalette.primary
+    val softBg = if (appState.isDarkMode) primary.copy(alpha = 0.2f) else appState.selectedPalette.softBg
+    val bgColor = appState.screenBackgroundColor
+    val cardColor = appState.surfaceCardColor
     val textColor = appState.primaryTextColor
     val mutedColor = appState.secondaryTextColor
     val fontSize = appState.fontSize
+    val borderColor = if (appState.isDarkMode) Color(0xFF334155) else Color(0xFFE5E7EB)
+
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("Tất cả") }
+
+    val categories = listOf("Tất cả", "Học tập", "Cuộc sống")
+
+    val filteredTasks = remember(appState.tasks.toList(), searchQuery, selectedCategory) {
+        appState.tasks.filter { task ->
+            val matchCat = selectedCategory == "Tất cả" || task.category.equals(selectedCategory, ignoreCase = true)
+            val matchQuery = searchQuery.isBlank() || task.title.contains(searchQuery.trim(), ignoreCase = true)
+            matchCat && matchQuery
+        }
+    }
+
+    val pendingTasks = filteredTasks.filter { !it.isCompleted }
+    val completedTasks = filteredTasks.filter { it.isCompleted }
+    val remainingAllCount = appState.tasks.count { !it.isCompleted }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(appState.screenBackgroundColor)
+            .background(bgColor)
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "Tất cả công việc (${appState.tasks.size})",
-            fontSize = scaledSp(20f, fontSize),
-            fontWeight = FontWeight.Bold,
-            color = textColor
-        )
-        appState.tasks.forEach { task ->
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = appState.surfaceCardColor),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = task.title,
-                            fontSize = scaledSp(15f, fontSize),
-                            fontWeight = FontWeight.SemiBold,
-                            color = textColor
-                        )
-                        Text(
-                            text = "${task.category} • ${task.timeLabel}",
-                            fontSize = scaledSp(12f, fontSize),
-                            color = mutedColor
+        // Header: Danh sách + số việc chưa xong
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Danh sách",
+                fontSize = scaledSp(20f, fontSize),
+                fontWeight = FontWeight.Bold,
+                color = textColor
+            )
+            Text(
+                text = "$remainingAllCount việc chưa xong",
+                fontSize = scaledSp(12f, fontSize),
+                color = mutedColor
+            )
+        }
+
+        // Ô tìm kiếm công việc
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = {
+                Text(
+                    text = "Tìm công việc",
+                    fontSize = scaledSp(13f, fontSize),
+                    color = mutedColor
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = mutedColor
+                )
+            },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Xóa tìm kiếm",
+                            tint = mutedColor
                         )
                     }
-                    Checkbox(
-                        checked = task.isCompleted,
-                        onCheckedChange = { appState.toggleTaskCompleted(task) }
+                }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = cardColor,
+                unfocusedContainerColor = cardColor,
+                focusedTextColor = textColor,
+                unfocusedTextColor = textColor,
+                focusedBorderColor = primary,
+                unfocusedBorderColor = borderColor
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        // Bộ lọc nhóm: Tất cả | Học tập | Cuộc sống
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            categories.forEach { cat ->
+                val isSelected = selectedCategory == cat
+                Surface(
+                    onClick = { selectedCategory = cat },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isSelected) primary else cardColor,
+                    border = BorderStroke(1.dp, if (isSelected) primary else borderColor),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = cat,
+                            fontSize = scaledSp(12f, fontSize),
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isSelected) Color.White else textColor,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
+        if (filteredTasks.isEmpty()) {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = cardColor),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Không có công việc phù hợp",
+                        fontSize = scaledSp(14f, fontSize),
+                        fontWeight = FontWeight.SemiBold,
+                        color = textColor
+                    )
+                    Button(
+                        onClick = onAddClick,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = primary)
+                    ) {
+                        Text("+ Thêm việc mới", fontSize = scaledSp(13f, fontSize))
+                    }
+                }
+            }
+        } else {
+            // Nhóm CẦN LÀM
+            if (pendingTasks.isNotEmpty()) {
+                Text(
+                    text = "CẦN LÀM (${pendingTasks.size})",
+                    fontSize = scaledSp(11f, fontSize),
+                    fontWeight = FontWeight.Bold,
+                    color = mutedColor
+                )
+                pendingTasks.forEach { task ->
+                    TaskFlowItemCard(
+                        task = task,
+                        primaryColor = primary,
+                        softBgColor = softBg,
+                        cardColor = cardColor,
+                        borderColor = borderColor,
+                        textColor = textColor,
+                        mutedColor = mutedColor,
+                        fontSize = fontSize,
+                        onToggle = { appState.toggleTaskCompleted(task) },
+                        onClick = { onTaskClick(task) }
+                    )
+                }
+            }
+
+            // Nhóm ĐÃ XONG
+            if (completedTasks.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "ĐÃ XONG (${completedTasks.size})",
+                    fontSize = scaledSp(11f, fontSize),
+                    fontWeight = FontWeight.Bold,
+                    color = mutedColor
+                )
+                completedTasks.forEach { task ->
+                    TaskFlowItemCard(
+                        task = task,
+                        primaryColor = primary,
+                        softBgColor = softBg,
+                        cardColor = cardColor,
+                        borderColor = borderColor,
+                        textColor = textColor,
+                        mutedColor = mutedColor,
+                        fontSize = fontSize,
+                        onToggle = { appState.toggleTaskCompleted(task) },
+                        onClick = { onTaskClick(task) }
                     )
                 }
             }
         }
-        Button(
-            onClick = onAddClick,
-            colors = ButtonDefaults.buttonColors(containerColor = appState.selectedPalette.primary)
-        ) {
-            Text("+ Thêm việc mới", fontSize = scaledSp(13f, fontSize))
-        }
     }
 }
 
+@Composable
+private fun TaskFlowItemCard(
+    task: com.example.uthtodo.model.TodoTask,
+    primaryColor: Color,
+    softBgColor: Color,
+    cardColor: Color,
+    borderColor: Color,
+    textColor: Color,
+    mutedColor: Color,
+    fontSize: com.example.uthtodo.model.AppFontSize,
+    onToggle: () -> Unit,
+    onClick: () -> Unit
+) {
+    val dayText = if (task.isToday) "Hôm nay" else "Lịch khác"
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = cardColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onToggle,
+                modifier = Modifier.size(28.dp)
+            ) {
+                Icon(
+                    imageVector = if (task.isCompleted) {
+                        Icons.Rounded.CheckCircle
+                    } else {
+                        Icons.Rounded.RadioButtonUnchecked
+                    },
+                    contentDescription = null,
+                    tint = if (task.isCompleted) primaryColor else mutedColor
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = task.title,
+                    fontSize = scaledSp(14f, fontSize),
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (task.isCompleted) mutedColor else textColor,
+                    textDecoration = if (task.isCompleted) {
+                        androidx.compose.ui.text.style.TextDecoration.LineThrough
+                    } else {
+                        androidx.compose.ui.text.style.TextDecoration.None
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = softBgColor
+                    ) {
+                        Text(
+                            text = task.category,
+                            fontSize = scaledSp(11f, fontSize),
+                            fontWeight = FontWeight.Medium,
+                            color = primaryColor,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+
+                    Text(
+                        text = "$dayText • ${task.timeLabel}",
+                        fontSize = scaledSp(11f, fontSize),
+                        color = mutedColor
+                    )
+                }
+            }
+        }
+    }
+}
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsTab(
