@@ -1,311 +1,333 @@
 package com.example.uthtodo.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.uthtodo.model.AuthType
 import com.example.uthtodo.model.TodoAppState
-
-private data class TodayTaskUi(
-    val id: Int,
-    val title: String,
-    val category: String,
-    val time: String,
-    val isDone: Boolean
-)
+import com.example.uthtodo.model.TodoTask
 
 @Composable
 fun HomeScreen(
-    modifier: Modifier = Modifier,
     appState: TodoAppState,
-    hasNotifications: Boolean = true,
-    onOpenProfile: () -> Unit,
-    onOpenNotifications: () -> Unit
+    modifier: Modifier = Modifier,
+    hasNotifications: Boolean = false,
+    onOpenNotifications: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
+    onSeeAllTasks: () -> Unit = {}
 ) {
-    val accentColor = appState.accentColor
-    val isGuest = appState.authType == AuthType.GUEST
-    val displayName = if (isGuest) "Khách ẩn danh" else appState.userName
-    val initials = if (isGuest) {
-        "KA"
-    } else {
-        displayName
-            .trim()
-            .split(" ")
-            .filter { it.isNotEmpty() }
-            .take(2)
-            .joinToString("") { it.first().uppercase() }
-            .ifEmpty { "MA" }
+    val context = LocalContext.current
+    val primary = appState.selectedPalette.primary
+    val softBg = appState.selectedPalette.softBg
+    val bgColor = appState.screenBackgroundColor
+    val cardColor = appState.surfaceCardColor
+    val textColor = appState.primaryTextColor
+    val mutedColor = appState.secondaryTextColor
+    val fontSize = appState.fontSize
+
+    LaunchedEffect(appState.errorMessage) {
+        val err = appState.errorMessage
+        if (err != null) {
+            Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+            appState.errorMessage = null
+        }
     }
 
-    val tasks = remember {
-        mutableStateListOf(
-            TodayTaskUi(1, "Tập thể dục 30 phút", "Cuộc sống", "06:30", true),
-            TodayTaskUi(2, "Nộp bài tập Lập trình di động", "Học tập", "09:00", true),
-            TodayTaskUi(3, "Ôn chương 3 - Cấu trúc dữ liệu", "Học tập", "14:00", false),
-            TodayTaskUi(4, "Đi chợ mua đồ cho tuần", "Cuộc sống", "17:30", false)
-        )
-    }
+    val todayTasks = appState.tasks.filter { it.isToday }
+    val completedCount = todayTasks.count { it.isCompleted }
+    val totalCount = todayTasks.size
+    val progress = if (totalCount > 0) completedCount.toFloat() / totalCount.toFloat() else 0f
+    val percentText = "${(progress * 100).toInt()}%"
 
-    val doneCount = tasks.count { it.isDone }
-    val totalCount = tasks.size.coerceAtLeast(1)
-    val progressFraction = doneCount.toFloat() / totalCount
-    val progressPercent = (progressFraction * 100).toInt()
+    val studyPending = appState.tasks.count { it.category == "Học tập" && !it.isCompleted }
+    val lifePending = appState.tasks.count { it.category == "Cuộc sống" && !it.isCompleted }
 
-    val studyRemaining = tasks.count { it.category == "Học tập" && !it.isDone }
-    val lifeRemaining = tasks.count { it.category == "Cuộc sống" && !it.isDone }
-
-    Column(
+    LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF8F9FA))
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp)
+            .background(Color(0xFFF8FAFC))
+            .padding(horizontal = 20.dp),
+        contentPadding = PaddingValues(top = 18.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Header: Bấm Avatar/Tên mở Hồ sơ; Bấm Chuông mở Thông báo
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+        // Header chào mừng & mở hồ sơ
+        item {
             Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onOpenProfile() }
-                    .padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
+                Row(
                     modifier = Modifier
-                        .size(44.dp)
-                        .background(accentColor.copy(alpha = 0.14f), CircleShape),
-                    contentAlignment = Alignment.Center
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onOpenProfile)
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = initials,
-                        color = accentColor,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(softBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = appState.userName.take(2).uppercase(),
+                            fontWeight = FontWeight.Bold,
+                            color = primary,
+                            fontSize = 14.sp
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Thứ Hai, 7 tháng 12",
+                            fontSize = 12.sp,
+                            color = Color(0xFF6B7280)
+                        )
+                        Text(
+                            text = "Chào ${appState.userName}!",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF111827)
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text("Thứ Ba, 20 tháng 10", fontSize = 12.sp, color = Color.Gray)
-                    Text(
-                        text = "Chào $displayName!",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF111827)
-                    )
-                }
-            }
 
-            // Chuông thông báo + chấm đỏ khi có thông báo
-            Surface(
-                shape = CircleShape,
-                color = Color.White,
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .clickable { onOpenNotifications() }
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Notifications,
-                        contentDescription = "Thông báo",
-                        tint = Color(0xFF1F2937),
-                        modifier = Modifier.size(22.dp)
-                    )
+                Box {
+                    IconButton(
+                        onClick = onOpenNotifications,
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsNone,
+                            contentDescription = "Thông báo",
+                            tint = Color(0xFF111827)
+                        )
+                    }
                     if (hasNotifications) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(top = 8.dp, end = 9.dp)
-                                .size(8.dp)
-                                .background(Color(0xFFEF4444), CircleShape)
+                                .padding(top = 8.dp, end = 8.dp)
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFEF4444))
                         )
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        // Thẻ tiến độ hôm nay
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = primary),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Tiến độ hôm nay",
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontSize = 13.sp
+                        )
+                        Text(
+                            text = "$completedCount/$totalCount việc",
+                            color = Color.White,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (totalCount == 0) {
+                                "Chưa có công việc nào hôm nay"
+                            } else if (completedCount == totalCount) {
+                                "Tuyệt vời! Bạn đã hoàn thành hết việc hôm nay"
+                            } else {
+                                "Đã hơn nửa chặng, cố lên!"
+                            },
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 12.sp
+                        )
+                    }
 
-        // Banner Tiến độ hôm nay
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = accentColor),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(64.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.size(64.dp),
+                            color = Color.White,
+                            trackColor = Color.White.copy(alpha = 0.25f),
+                            strokeWidth = 6.dp
+                        )
+                        Text(
+                            text = percentText,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2 thẻ danh mục: Học tập & Cuộc sống
+        item {
             Row(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CategorySummaryCard(
+                    title = "Học tập",
+                    subtitle = "$studyPending việc còn lại",
+                    badgeBg = Color(0xFFEFF6FF),
+                    iconTint = Color(0xFF2563EB),
+                    isStudy = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = onSeeAllTasks
+                )
+                CategorySummaryCard(
+                    title = "Cuộc sống",
+                    subtitle = "$lifePending việc còn lại",
+                    badgeBg = Color(0xFFECFDF5),
+                    iconTint = Color(0xFF059669),
+                    isStudy = false,
+                    modifier = Modifier.weight(1f),
+                    onClick = onSeeAllTasks
+                )
+            }
+        }
+
+        // Tiêu đề "Việc hôm nay"
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Việc hôm nay",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF111827)
+                )
+                TextButton(onClick = onSeeAllTasks) {
                     Text(
-                        text = "Tiến độ hôm nay",
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 13.sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "$doneCount/$totalCount việc",
-                        color = Color.White,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (doneCount >= totalCount / 2) {
-                            "Đã hơn nửa chặng, cố lên!"
-                        } else {
-                            "Bắt đầu từng việc nhỏ nhé!"
-                        },
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 13.sp
-                    )
-                }
-                Box(contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        progress = { progressFraction },
-                        modifier = Modifier.size(56.dp),
-                        color = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.25f),
-                        strokeWidth = 5.dp
-                    )
-                    Text(
-                        text = "$progressPercent%",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
+                        text = "Xem tất cả",
+                        color = primary,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // 2 thẻ danh mục: Học tập (nón tốt nghiệp) & Cuộc sống (ngôi nhà)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            CategoryCard(
-                modifier = Modifier.weight(1f),
-                title = "Học tập",
-                subtitle = "$studyRemaining việc còn lại",
-                icon = Icons.Outlined.School,
-                iconBgColor = accentColor.copy(alpha = 0.12f),
-                iconTint = accentColor
-            )
-            CategoryCard(
-                modifier = Modifier.weight(1f),
-                title = "Cuộc sống",
-                subtitle = "$lifeRemaining việc còn lại",
-                icon = Icons.Outlined.Home,
-                iconBgColor = Color(0xFFFEF3E7),
-                iconTint = Color(0xFFB45309)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(22.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Việc hôm nay", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text(
-                text = "Xem tất cả",
-                fontSize = 13.sp,
-                color = accentColor,
-                fontWeight = FontWeight.Medium
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        tasks.forEachIndexed { index, item ->
-            TaskRow(
-                title = item.title,
-                meta = "${item.category} • ${item.time}",
-                isDone = item.isDone,
-                accentColor = accentColor,
-                onToggle = {
-                    val nextDone = !item.isDone
-                    tasks[index] = item.copy(isDone = nextDone)
-                    // Cập nhật số việc hoàn thành của ngày đầu tuần (index 0) để đồng bộ biểu đồ Hồ sơ
-                    val currentDayCount = appState.weeklyCompleted.getOrElse(0) { 0 }
-                    if (nextDone) {
-                        appState.weeklyCompleted[0] = currentDayCount + 1
-                    } else if (currentDayCount > 0) {
-                        appState.weeklyCompleted[0] = currentDayCount - 1
-                    }
+        // Danh sách việc hôm nay
+        if (todayTasks.isEmpty()) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Hôm nay chưa có công việc nào. Nhấn + để thêm mới!",
+                        modifier = Modifier.padding(18.dp),
+                        color = Color(0xFF6B7280),
+                        fontSize = 14.sp
+                    )
                 }
-            )
+            }
+        } else {
+            items(
+                items = todayTasks,
+                key = { task -> task.id.ifBlank { task.hashCode().toString() } }
+            ) { task ->
+                TaskRowItem(
+                    task = task,
+                    primaryColor = primary,
+                    onToggle = { appState.toggleTaskCompleted(task) }
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun CategoryCard(
-    modifier: Modifier,
+private fun CategorySummaryCard(
     title: String,
     subtitle: String,
-    icon: ImageVector,
-    iconBgColor: Color,
-    iconTint: Color
+    badgeBg: Color,
+    iconTint: Color,
+    isStudy: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
 ) {
     Card(
-        modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        modifier = modifier.clickable(onClick = onClick)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .background(iconBgColor, RoundedCornerShape(10.dp)),
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(badgeBg),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = icon,
+                    imageVector = if (isStudy) Icons.Rounded.MenuBook else Icons.Rounded.Home,
                     contentDescription = title,
                     tint = iconTint,
                     modifier = Modifier.size(20.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = title,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
                 color = Color(0xFF111827)
             )
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 fontSize = 12.sp,
@@ -316,40 +338,74 @@ private fun CategoryCard(
 }
 
 @Composable
-private fun TaskRow(
-    title: String,
-    meta: String,
-    isDone: Boolean,
-    accentColor: Color,
+private fun TaskRowItem(
+    task: TodoTask,
+    primaryColor: Color,
     onToggle: () -> Unit
 ) {
     Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 10.dp)
-            .clickable { onToggle() },
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+            .clickable(onClick = onToggle)
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                imageVector = if (isDone) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                contentDescription = null,
-                tint = if (isDone) accentColor else Color.Gray
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = title,
-                    fontWeight = FontWeight.Medium,
-                    textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None,
-                    color = if (isDone) Color.Gray else Color(0xFF111827)
-                )
-                Text(text = meta, fontSize = 12.sp, color = Color.Gray)
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(if (task.isCompleted) primaryColor else Color(0xFFF3F4F6))
+                    .clickable(onClick = onToggle),
+                contentAlignment = Alignment.Center
+            ) {
+                if (task.isCompleted) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "Đã hoàn thành",
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
             }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = task.title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (task.isCompleted) Color(0xFF9CA3AF) else Color(0xFF111827),
+                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = task.category,
+                        fontSize = 12.sp,
+                        color = primaryColor,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = task.timeLabel,
+                        fontSize = 12.sp,
+                        color = Color(0xFF6B7280)
+                    )
+                }
+            }
+
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = Color(0xFF9CA3AF)
+            )
         }
     }
 }

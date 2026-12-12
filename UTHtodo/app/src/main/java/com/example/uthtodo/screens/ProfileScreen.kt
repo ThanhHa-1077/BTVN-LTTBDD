@@ -29,7 +29,7 @@ fun ProfileScreen(
     onBackToSettings: () -> Unit,
     onLogout: () -> Unit
 ) {
-    val accent = appState.accentColor
+    val accent = appState.selectedPalette.primary
     val isGoogle = appState.authType == AuthType.GOOGLE
     val initials = if (isGoogle) {
         appState.userName

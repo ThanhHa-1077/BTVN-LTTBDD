@@ -29,7 +29,7 @@ fun SettingsScreen(
     onOpenProfile: () -> Unit,
     onLogout: () -> Unit
 ) {
-    val accent = appState.accentColor
+    val accent = appState.selectedPalette.primary
 
     Column(
         modifier = modifier
@@ -86,19 +86,19 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    AppThemePalette.all.forEach { (name, color) ->
-                        val isSelected = color == accent
+                    AppThemePalette.entries.forEach { palette ->
+                        val isSelected = palette == appState.selectedPalette
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable { appState.accentColor = color }
+                                .clickable { appState.updatePalette(palette) }
                                 .padding(4.dp)
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
-                                    .background(color, CircleShape)
+                                    .background(palette.primary, CircleShape)
                                     .then(
                                         if (isSelected) {
                                             Modifier.border(2.5.dp, Color(0xFF111827), CircleShape)
@@ -108,7 +108,7 @@ fun SettingsScreen(
                                     )
                             )
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text(name, fontSize = 11.sp, color = Color(0xFF4B5563))
+                            Text(palette.label, fontSize = 11.sp, color = Color(0xFF4B5563))
                         }
                     }
                 }

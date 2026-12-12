@@ -1,14 +1,15 @@
 package com.example.uthtodo.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.List
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,167 +21,688 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.uthtodo.model.AppFontSize
+import com.example.uthtodo.model.AppThemeMode
+import com.example.uthtodo.model.AppearanceOptions
+import com.example.uthtodo.model.AuthType
 import com.example.uthtodo.model.TodoAppState
+import com.example.uthtodo.model.scaledSp
 
-private data class NavTab(val label: String, val icon: ImageVector)
+private enum class MainTab(
+    val label: String,
+    val icon: ImageVector
+) {
+    HOME("Trang chủ", Icons.Rounded.Home),
+    TASKS("Danh sách", Icons.AutoMirrored.Rounded.FormatListBulleted),
+    NOTIFICATIONS("Thông báo", Icons.Rounded.Notifications),
+    SETTINGS("Cài đặt", Icons.Rounded.Settings)
+}
 
 @Composable
 fun MainScreen(
     appState: TodoAppState,
-    onOpenProfile: () -> Unit,
-    onLogout: () -> Unit
+    onOpenProfile: () -> Unit = {},
+    onLogout: () -> Unit = {}
 ) {
-    var selectedIndex by remember { mutableIntStateOf(0) }
-    var hasNotifications by remember { mutableStateOf(true) }
+    val primary = appState.selectedPalette.primary
+    val softBg = appState.selectedPalette.softBg
 
-    // Lấy màu chủ đạo động từ TodoAppState (có thể đổi ở trang Cài đặt)
-    val accentColor = appState.accentColor
+    var selectedTab by remember { mutableStateOf(MainTab.HOME) }
+    var showAddDialog by remember { mutableStateOf(false) }
+    var isNotificationEmpty by remember { mutableStateOf(false) }
 
-    val tabs = listOf(
-        NavTab("Trang chủ", Icons.Outlined.Home),
-        NavTab("Danh sách", Icons.Outlined.List),
-        NavTab("Thông báo", Icons.Outlined.Notifications),
-        NavTab("Cài đặt", Icons.Outlined.Settings)
-    )
+    LaunchedEffect(appState.authType) {
+        if (appState.authType == AuthType.GOOGLE) {
+            appState.startObservingTasks()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            appState.stopObservingTasks()
+        }
+    }
 
     Scaffold(
-        containerColor = Color(0xFFF8F9FA),
+        containerColor = appState.screenBackgroundColor,
         bottomBar = {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.BottomCenter
-            ) {
-                Surface(
-                    color = Color.White,
-                    tonalElevation = 3.dp,
-                    shadowElevation = 8.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(68.dp)
-                        .align(Alignment.BottomCenter)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TabItem(
-                            tab = tabs[0],
-                            selected = selectedIndex == 0,
-                            activeColor = accentColor,
-                            modifier = Modifier.weight(1f),
-                            onClick = { selectedIndex = 0 }
-                        )
-                        TabItem(
-                            tab = tabs[1],
-                            selected = selectedIndex == 1,
-                            activeColor = accentColor,
-                            modifier = Modifier.weight(1f),
-                            onClick = { selectedIndex = 1 }
-                        )
-
-                        Spacer(modifier = Modifier.width(64.dp))
-
-                        TabItem(
-                            tab = tabs[2],
-                            selected = selectedIndex == 2,
-                            activeColor = accentColor,
-                            modifier = Modifier.weight(1f),
-                            onClick = { selectedIndex = 2 }
-                        )
-                        TabItem(
-                            tab = tabs[3],
-                            selected = selectedIndex == 3,
-                            activeColor = accentColor,
-                            modifier = Modifier.weight(1f),
-                            onClick = { selectedIndex = 3 }
-                        )
-                    }
+            CenterPlusBottomBar(
+                selectedTab = selectedTab,
+                primaryColor = primary,
+                softBgColor = softBg,
+                isDarkMode = appState.isDarkMode,
+                fontSize = appState.fontSize,
+                hasUnreadNotifications = !isNotificationEmpty,
+                onSelectTab = { selectedTab = it },
+                onAddClick = { showAddDialog = true }
+            )
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(appState.screenBackgroundColor)
+                .padding(innerPadding)
+        ) {
+            when (selectedTab) {
+                MainTab.HOME -> {
+                    HomeScreen(
+                        appState = appState,
+                        hasNotifications = !isNotificationEmpty,
+                        onOpenNotifications = { selectedTab = MainTab.NOTIFICATIONS },
+                        onOpenProfile = onOpenProfile,
+                        onSeeAllTasks = { selectedTab = MainTab.TASKS }
+                    )
                 }
 
-                FloatingActionButton(
-                    onClick = { /* TODO: Mở form/sheet thêm công việc */ },
-                    shape = CircleShape,
-                    containerColor = accentColor,
-                    contentColor = Color.White,
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .offset(y = (-18).dp)
-                        .size(56.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Thêm công việc",
-                        modifier = Modifier.size(28.dp)
+                MainTab.TASKS -> {
+                    TaskListTab(
+                        appState = appState,
+                        onAddClick = { showAddDialog = true }
+                    )
+                }
+
+                MainTab.NOTIFICATIONS -> {
+                    NotificationScreen(
+                        appState = appState,
+                        onEmptyStateChanged = { isEmpty ->
+                            isNotificationEmpty = isEmpty
+                        },
+                        onAddTaskClick = { showAddDialog = true },
+                        onOpenReminderSettings = { selectedTab = MainTab.SETTINGS }
+                    )
+                }
+
+                MainTab.SETTINGS -> {
+                    SettingsTab(
+                        appState = appState,
+                        onOpenProfile = onOpenProfile,
+                        onLogout = {
+                            appState.logout()
+                            onLogout()
+                        }
                     )
                 }
             }
         }
-    ) { innerPadding ->
-        val modifier = Modifier.padding(innerPadding)
-        when (selectedIndex) {
-            0 -> HomeScreen(
-                modifier = modifier,
-                appState = appState,
-                hasNotifications = hasNotifications,
-                onOpenProfile = onOpenProfile,
-                onOpenNotifications = { selectedIndex = 2 }
+    }
+
+    if (showAddDialog) {
+        AddTaskScreen(
+            appState = appState,
+            onDismiss = { showAddDialog = false },
+            onSave = { title, _, category, _, timeLabel, _, _, isToday ->
+                appState.addTask(
+                    title = title,
+                    category = category,
+                    timeLabel = timeLabel,
+                    isToday = isToday
+                )
+                showAddDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun CenterPlusBottomBar(
+    selectedTab: MainTab,
+    primaryColor: Color,
+    softBgColor: Color,
+    isDarkMode: Boolean,
+    fontSize: AppFontSize,
+    hasUnreadNotifications: Boolean,
+    onSelectTab: (MainTab) -> Unit,
+    onAddClick: () -> Unit
+) {
+    val barColor = if (isDarkMode) Color(0xFF1E293B) else Color.White
+    val activeSoftBg = if (isDarkMode) primaryColor.copy(alpha = 0.22f) else softBgColor
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = barColor,
+        shadowElevation = 6.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .height(68.dp)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BottomNavTabItem(
+                tab = MainTab.HOME,
+                selected = selectedTab == MainTab.HOME,
+                primaryColor = primaryColor,
+                softBgColor = activeSoftBg,
+                isDarkMode = isDarkMode,
+                fontSize = fontSize,
+                showBadge = false,
+                onClick = { onSelectTab(MainTab.HOME) },
+                modifier = Modifier.weight(1f)
             )
-            1 -> TaskListScreen(modifier = modifier)
-            2 -> NotificationScreen(
-                modifier = modifier,
-                onEmptyStateChanged = { isEmpty -> hasNotifications = !isEmpty }
+
+            BottomNavTabItem(
+                tab = MainTab.TASKS,
+                selected = selectedTab == MainTab.TASKS,
+                primaryColor = primaryColor,
+                softBgColor = activeSoftBg,
+                isDarkMode = isDarkMode,
+                fontSize = fontSize,
+                showBadge = false,
+                onClick = { onSelectTab(MainTab.TASKS) },
+                modifier = Modifier.weight(1f)
             )
-            3 -> SettingsScreen(
-                modifier = modifier,
-                appState = appState,
-                onOpenProfile = onOpenProfile,
-                onLogout = onLogout
+
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    onClick = onAddClick,
+                    modifier = Modifier.size(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = primaryColor,
+                    contentColor = Color.White
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Thêm công việc"
+                        )
+                    }
+                }
+            }
+
+            BottomNavTabItem(
+                tab = MainTab.NOTIFICATIONS,
+                selected = selectedTab == MainTab.NOTIFICATIONS,
+                primaryColor = primaryColor,
+                softBgColor = activeSoftBg,
+                isDarkMode = isDarkMode,
+                fontSize = fontSize,
+                showBadge = hasUnreadNotifications,
+                onClick = { onSelectTab(MainTab.NOTIFICATIONS) },
+                modifier = Modifier.weight(1f)
+            )
+
+            BottomNavTabItem(
+                tab = MainTab.SETTINGS,
+                selected = selectedTab == MainTab.SETTINGS,
+                primaryColor = primaryColor,
+                softBgColor = activeSoftBg,
+                isDarkMode = isDarkMode,
+                fontSize = fontSize,
+                showBadge = false,
+                onClick = { onSelectTab(MainTab.SETTINGS) },
+                modifier = Modifier.weight(1f)
             )
         }
     }
 }
 
 @Composable
-private fun TabItem(
-    tab: NavTab,
+private fun BottomNavTabItem(
+    tab: MainTab,
     selected: Boolean,
-    activeColor: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    primaryColor: Color,
+    softBgColor: Color,
+    isDarkMode: Boolean,
+    fontSize: AppFontSize,
+    showBadge: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val contentColor = if (selected) activeColor else Color(0xFF6B7280)
+    val unselectedColor = if (isDarkMode) Color(0xFF94A3B8) else Color(0xFF6B7280)
+    val contentColor = if (selected) primaryColor else unselectedColor
 
     Column(
         modifier = modifier
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Surface(
-            shape = CircleShape,
-            color = if (selected) activeColor.copy(alpha = 0.14f) else Color.Transparent
+        Box(
+            modifier = if (selected) {
+                Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(softBgColor)
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
+            } else {
+                Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+            },
+            contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = tab.icon,
-                contentDescription = tab.label,
-                tint = contentColor,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-            )
+            BadgedBox(
+                badge = {
+                    if (showBadge) {
+                        Badge(containerColor = Color(0xFFEF4444))
+                    }
+                }
+            ) {
+                Icon(
+                    imageVector = tab.icon,
+                    contentDescription = tab.label,
+                    tint = contentColor
+                )
+            }
         }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = tab.label,
-            fontSize = 11.sp,
+            fontSize = scaledSp(11f, fontSize),
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = contentColor,
             maxLines = 1,
             softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            color = contentColor,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+private fun AddTaskDialog(
+    appState: TodoAppState,
+    primaryColor: Color,
+    onDismiss: () -> Unit,
+    onConfirm: (title: String, category: String, timeLabel: String, isToday: Boolean) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Học tập") }
+    var timeLabel by remember { mutableStateOf("08:00") }
+    var isToday by remember { mutableStateOf(true) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = appState.surfaceCardColor,
+        titleContentColor = appState.primaryTextColor,
+        textContentColor = appState.primaryTextColor,
+        title = {
+            Text(
+                text = "Thêm công việc mới",
+                fontWeight = FontWeight.Bold,
+                fontSize = scaledSp(18f, appState.fontSize)
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Tên công việc", fontSize = scaledSp(12f, appState.fontSize)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Học tập", "Cuộc sống").forEach { item ->
+                        FilterChip(
+                            selected = category == item,
+                            onClick = { category = item },
+                            label = { Text(item, fontSize = scaledSp(12f, appState.fontSize)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = primaryColor.copy(alpha = 0.14f),
+                                selectedLabelColor = primaryColor
+                            )
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = timeLabel,
+                    onValueChange = { timeLabel = it },
+                    label = { Text("Giờ (VD: 14:30)", fontSize = scaledSp(12f, appState.fontSize)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Việc hôm nay", fontSize = scaledSp(14f, appState.fontSize))
+                    Switch(checked = isToday, onCheckedChange = { isToday = it })
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (title.isNotBlank()) {
+                        onConfirm(title, category, timeLabel, isToday)
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = primaryColor)
+            ) {
+                Text("Lưu", fontSize = scaledSp(13f, appState.fontSize))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Hủy", fontSize = scaledSp(13f, appState.fontSize))
+            }
+        }
+    )
+}
+
+@Composable
+private fun TaskListTab(
+    appState: TodoAppState,
+    onAddClick: () -> Unit
+) {
+    val textColor = appState.primaryTextColor
+    val mutedColor = appState.secondaryTextColor
+    val fontSize = appState.fontSize
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(appState.screenBackgroundColor)
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "Tất cả công việc (${appState.tasks.size})",
+            fontSize = scaledSp(20f, fontSize),
+            fontWeight = FontWeight.Bold,
+            color = textColor
+        )
+        appState.tasks.forEach { task ->
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = appState.surfaceCardColor),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = task.title,
+                            fontSize = scaledSp(15f, fontSize),
+                            fontWeight = FontWeight.SemiBold,
+                            color = textColor
+                        )
+                        Text(
+                            text = "${task.category} • ${task.timeLabel}",
+                            fontSize = scaledSp(12f, fontSize),
+                            color = mutedColor
+                        )
+                    }
+                    Checkbox(
+                        checked = task.isCompleted,
+                        onCheckedChange = { appState.toggleTaskCompleted(task) }
+                    )
+                }
+            }
+        }
+        Button(
+            onClick = onAddClick,
+            colors = ButtonDefaults.buttonColors(containerColor = appState.selectedPalette.primary)
+        ) {
+            Text("+ Thêm việc mới", fontSize = scaledSp(13f, fontSize))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsTab(
+    appState: TodoAppState,
+    onOpenProfile: () -> Unit,
+    onLogout: () -> Unit
+) {
+    val primary = appState.selectedPalette.primary
+    val textColor = appState.primaryTextColor
+    val mutedText = appState.secondaryTextColor
+    val cardBg = appState.surfaceCardColor
+    val fontSize = appState.fontSize
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(appState.screenBackgroundColor)
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(
+            text = "Cài đặt",
+            fontSize = scaledSp(20f, fontSize),
+            fontWeight = FontWeight.Bold,
+            color = textColor
+        )
+
+        Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Chế độ sáng / tối",
+                    fontSize = scaledSp(14f, fontSize),
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    AppThemeMode.entries.forEach { mode ->
+                        val isSelected = appState.themeMode == mode
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { appState.updateDarkMode(mode == AppThemeMode.DARK) },
+                            label = {
+                                Text(
+                                    text = mode.label,
+                                    fontSize = scaledSp(12f, fontSize),
+                                    maxLines = 1
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (mode == AppThemeMode.LIGHT) {
+                                        Icons.Rounded.LightMode
+                                    } else {
+                                        Icons.Rounded.DarkMode
+                                    },
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = primary.copy(alpha = 0.16f),
+                                selectedLabelColor = primary,
+                                selectedLeadingIconColor = primary
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Cỡ chữ",
+                    fontSize = scaledSp(14f, fontSize),
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppFontSize.entries.forEach { option ->
+                        val isSelected = appState.fontSize == option
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { appState.updateFontSize(option) },
+                            label = {
+                                Text(
+                                    text = option.label,
+                                    fontSize = scaledSp(12f, fontSize),
+                                    maxLines = 1
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = primary.copy(alpha = 0.16f),
+                                selectedLabelColor = primary
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Màu nền ứng dụng",
+                    fontSize = scaledSp(14f, fontSize),
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppearanceOptions.backgrounds.forEach { bg ->
+                        val isSelected = appState.selectedBackground == bg
+                        val swatchColor = if (appState.isDarkMode) bg.darkColor else bg.lightColor
+                        Surface(
+                            onClick = { appState.updateBackground(bg) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) primary.copy(alpha = 0.12f) else Color.Transparent,
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = if (isSelected) primary else Color(0xFFCBD5E1)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(swatchColor)
+                                )
+                                Text(
+                                    text = bg.name,
+                                    fontSize = scaledSp(12f, fontSize),
+                                    color = textColor
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = "Màu chữ ứng dụng",
+                    fontSize = scaledSp(14f, fontSize),
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppearanceOptions.textColors.forEach { tc ->
+                        val isSelected = appState.selectedTextColor == tc
+                        val swatchColor = if (appState.isDarkMode) tc.darkColor else tc.lightColor
+                        Surface(
+                            onClick = { appState.updateTextColor(tc) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) primary.copy(alpha = 0.12f) else Color.Transparent,
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = if (isSelected) primary else Color(0xFFCBD5E1)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(swatchColor)
+                                )
+                                Text(
+                                    text = tc.name,
+                                    fontSize = scaledSp(12f, fontSize),
+                                    color = swatchColor,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Text(
+            text = "Tài khoản: ${appState.userEmail}",
+            fontSize = scaledSp(13f, fontSize),
+            color = mutedText
+        )
+
+        OutlinedButton(
+            onClick = onOpenProfile,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Xem hồ sơ & thống kê",
+                fontSize = scaledSp(13f, fontSize),
+                color = textColor
+            )
+        }
+
+        Button(
+            onClick = onLogout,
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Đăng xuất",
+                fontSize = scaledSp(13f, fontSize),
+                color = Color.White
+            )
+        }
     }
 }
